@@ -52,3 +52,22 @@ assert.equal(evaluate("gameState.areas.forestB.enemies[0].state"),"alert","stone
 assert.equal(evaluate("gameState.noise.timer"),0,"boar consumes a distraction once rather than reacting repeatedly");
 assert.equal(evaluate("AREA_DEFS.wetland.resources.filter(r=>r.type==='herb').length"),2,"herbs are authored in wetland");
 console.log(`validated ${Object.keys(areas).length} areas, ${actual.size} bidirectional connections, camera bounds, book state, and pure rendering`);
+
+const slice=["forestB","river","seaB"].map(id=>areas[id]);
+for(const area of slice){
+ assert.ok(area.events.length>=3,`${area.id} has authored events`);
+ assert.ok(area.futureTargets.length>=2,`${area.id} has visible future goals`);
+ assert.ok(Object.keys(area.locationStates).length>=2,`${area.id} has data-driven revisit states`);
+}
+assert.equal(areas.forestB.resources.find(resource=>resource.type==="vine").site,"巨木のつる棚","vine has a memorable source");
+assert.ok(areas.forestB.enemies.find(enemy=>enemy.type==="boar").role.includes("突進"),"boar owns the clearing and obstacle tactic");
+assert.ok(areas.river.interactions.some(entry=>entry.type==="toolResource"&&entry.tool==="spear"),"fish uses a spear interaction");
+assert.ok(areas.river.terrainZones.some(zone=>zone.id==="rapid"&&zone.type==="hazard"),"river offers a dangerous crossing");
+const wreck=areas.seaB.interactions;
+assert.equal(wreck.filter(entry=>entry.type==="investigation").length,3,"wreck has multiple investigation points");
+assert.deepEqual(wreck.find(entry=>entry.type==="wreckCase").requiresFlags,["bow","cargo","tide"],"case requires full investigation");
+evaluate("gameState=freshState();gameState.phase='playing';gameState.currentAreaId='seaB';gameState.player.x=1190;gameState.player.y=560");
+evaluate("gameState.discoveries={bow:true,cargo:true,tide:true};handleInteraction()");
+assert.equal(evaluate("gameState.worldChanges.wreckCaseRecovered"),true,"waterproof case permanently recovered");
+assert.equal(evaluate("gameState.worldChanges.lighthouseObjectiveKnown"),true,"wreck reveals lighthouse objective");
+assert.equal(evaluate("gameState.inventory.scrapMetal"),2,"case grants radio metal");

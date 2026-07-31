@@ -6,7 +6,7 @@ const CONFIG=Object.freeze({
  survival:{hungerDrain:.16,thirstDrain:.24,starveDamage:3,poisonDamage:3,poisonDuration:10,bedHeal:25,masteryBedHeal:40,dehydrationWarning:24,foodGain:34,cookedFoodGain:52,preservedFoodGain:45,rawFoodDamage:7,boiledWaterGain:55},
  combat:{attackDuration:.18,flash:.16,tools:{stoneKnife:{damage:18,range:35,cooldown:.42},axe:{damage:26,range:43,cooldown:.65},spear:{damage:22,range:65,cooldown:.55},pickaxe:{damage:38,range:40,cooldown:.9},torch:{damage:10,range:40,cooldown:.5}}},
  dayNight:{dayLength:180,nightStart:.7,nightEnd:.18,baseRadius:125,torchRadius:225,morning:.23},
- interaction:{range:58,messageTime:4,renewableTransitions:4,exitCooldown:.65},
+ interaction:{range:58,messageTime:4,renewableTransitions:4,exitCooldown:.65,eventRange:145,futurePulse:12},
  environment:{hazardDamage:4,hazardInterval:1,slowFactor:.55},
  enemy:{contactDamage:10,detection:190,crabSpeed:70,snakeSpeed:62,thinkTime:1.3,contactRange:25,
   crabFleeRange:145,snakeNoticeRange:130,snakeBiteRange:24,

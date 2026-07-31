@@ -86,6 +86,17 @@ function entityTarget(){
  const entities=[...(runtime.resources||[]).filter(entry=>!entry.collected).map(entry=>({...entry,kind:"resource"})),...(runtime.enemies||[]).filter(entry=>entry.alive&&entry.type==="crab").map(entry=>({...entry,label:"逃げるカニを捕まえる",kind:"crab"})),...(definition.interactions||[]).map(entry=>({...entry,kind:"interaction"}))];
  return entities.filter(entry=>near(gameState.player,entry)).sort((a,b)=>Math.hypot(gameState.player.x-a.x,gameState.player.y-a.y)-Math.hypot(gameState.player.x-b.x,gameState.player.y-b.y))[0];
 }
+function interactionState(id){return gameState.interactionStates[id]??{flags:{},completed:false};}
+function saveInteractionState(id,state){gameState.interactionStates[id]=state;}
+function grantRewards(reward){Object.entries(reward||{}).forEach(([id,count])=>addItem(id,count));}
+function handleAuthoredInteraction(target){
+ const state=interactionState(target.id);
+ if(target.type==="clue"){message(target.text??"周囲の手掛かりを見つけた");gameState.discoveries[target.id]=true;return true;}
+ if(target.type==="toolResource"){if(state.completed){message("魚影が戻るまで待とう");return true;}if(gameState.player.equipped!==target.tool){message(target.retry??`${ITEMS[target.tool]}が必要だ`);return true;}grantRewards({[target.resource]:target.amount??1});state.completed=true;saveInteractionState(target.id,state);gameState.locationStates.river.fishShallows="speared";message(target.success??"採取した");return true;}
+ if(target.type==="investigation"){if(state.completed){message(target.text??"調査済みだ");return true;}if(target.tool!==undefined&&gameState.player.equipped!==target.tool){message(`${ITEMS[target.tool]}を装備すれば障害を除けそうだ`);return true;}state.completed=true;saveInteractionState(target.id,state);gameState.discoveries[target.flag]=true;grantRewards(target.reward);if(target.worldChange!==undefined)gameState.worldChanges[target.worldChange]=true;gameState.locationStates.seaB.wreckage=target.flag==="tide"?"drained":"investigating";message(target.text);return true;}
+ if(target.type==="wreckCase"){if(gameState.worldChanges.wreckCaseRecovered){message("空のケースには灯台への海図が残っている。帰路は森の倒木橋が速い。");return true;}const missing=(target.requiresFlags||[]).filter(flag=>gameState.discoveries[flag]!==true);if(missing.length>0){message(`wreckage をさらに ${missing.length} か所調べる必要がある`);return true;}gameState.worldChanges.wreckCaseRecovered=true;gameState.worldChanges.lighthouseObjectiveKnown=true;gameState.locationStates.seaB.wreckage="caseRecovered";gameState.locationStates.seaB.lighthouseObjective="chartFound";grantRewards({scrapMetal:2,cloth:1});message("防水ケースを回収！ 無線修理材、布、航海日誌、灯台への海図を発見した。");return true;}
+ return false;
+}
 function handleInteraction(){
  const target=entityTarget();if(target===undefined){message("近くに調べられるものはない");return;}
  if(target.kind==="crab"){const crab=currentRuntime().enemies.find(entry=>entry.id===target.id);if(crab===undefined||!crab.alive)return;crab.alive=false;addItem("crab");message("追い詰めたカニを捕まえた");return;}
@@ -119,6 +130,7 @@ function changeArea(exitDefinition){
  const destinationSpawn=destination.spawns?.[exitDefinition.destinationSpawn];if(destinationSpawn===undefined){message("到着地点が見つからない");return false;}
  gameState.currentAreaId=destination.id;gameState.player.x=destinationSpawn.x;gameState.player.y=destinationSpawn.y;gameState.time.areaTransitions++;gameState.time.exitCooldown=CONFIG.interaction.exitCooldown;
  (currentRuntime().resources||[]).forEach(resource=>{if(resource.renewable&&resource.collected&&gameState.time.areaTransitions-resource.lastCollected>=CONFIG.interaction.renewableTransitions)resource.collected=false;});
+ if(destination.id==="forestB"&&gameState.worldChanges.forestTreeBridge)gameState.locationStates.forestB.treeRoute="returnRoute";
  resetCamera();message(`${destination.name}へ移動`);return true;
 }
 function beginAttack(){const player=gameState.player,tool=CONFIG.combat.tools[player.equipped];if(tool===undefined||player.attackCooldown>0)return;player.attackCooldown=tool.cooldown;player.attackTimer=CONFIG.combat.attackDuration;player.attackHits=[];gameState.noise={x:player.x,y:player.y,timer:CONFIG.noise.duration,source:"tool"};}
@@ -157,6 +169,7 @@ function drawWorld(){
  const tile=CONFIG.map.tileSize,startX=Math.floor(gameState.camera.x/tile)*tile,startY=Math.floor(gameState.camera.y/tile)*tile;ctx.globalAlpha=.08;for(let y=startY;y<gameState.camera.y+CONFIG.canvas.height;y+=tile)for(let x=startX;x<gameState.camera.x+CONFIG.canvas.width;x+=tile)drawWorldRect({x,y,width:tile,height:tile},(x/tile+y/tile)%2?"#fff":"#000");ctx.globalAlpha=1;
  (definition.terrain||[]).filter(terrainActive).forEach(entry=>drawWorldRect(entry,terrainColor(entry.type)));
  (definition.terrainZones||[]).forEach(zone=>{if(zone.type==="hazard")drawWorldRect(zone,"#b45b3540");});
+ (definition.futureTargets||[]).filter(entry=>entry.visibleUntil===undefined||gameState.worldChanges[entry.visibleUntil]!==true).forEach(entry=>{if(!isWorldObjectVisible(entry.x-24,entry.y-24,48,48))return;const x=worldToScreenX(entry.x),y=worldToScreenY(entry.y),pulse=CONFIG.interaction.futurePulse;ctx.strokeStyle="#fff2a8";ctx.lineWidth=3;ctx.strokeRect(x-pulse,y-pulse,pulse*2,pulse*2);text("?",x,y+6,18,"#fff2a8","center");text(entry.label,x,y-20,13,"#fff","center");});
  (definition.landmarks||[]).forEach(landmark=>{if(!isWorldObjectVisible(landmark.x,landmark.y,landmark.width,landmark.height))return;const sx=worldToScreenX(landmark.x),sy=worldToScreenY(landmark.y);rect(sx,sy,landmark.width,landmark.height,"#d7bf7166");ctx.strokeStyle="#f5df9e";ctx.strokeRect(sx,sy,landmark.width,landmark.height);text(landmark.label,sx+landmark.width/2,sy+landmark.height/2,15,"#fff","center");});
  (definition.exits||[]).forEach(exitDefinition=>{if(!isWorldObjectVisible(exitDefinition.x,exitDefinition.y,exitDefinition.width,exitDefinition.height))return;const closed=exitDefinition.gate!==undefined&&gameState.worldChanges[exitDefinition.gate]!==true;drawWorldRect(exitDefinition,closed?"#6b4330":"#e1cf83");const arrows={north:"▲",south:"▼",east:"▶",west:"◀",doorway:"◆",caveEntrance:"洞",ropeRoute:"縄",mountainPass:"△"};text(arrows[exitDefinition.direction]??"◆",worldToScreenX(exitDefinition.x+exitDefinition.width/2),worldToScreenY(exitDefinition.y+exitDefinition.height/2)+7,22,"#18251e","center");text(exitDefinition.label,worldToScreenX(exitDefinition.x+exitDefinition.width/2),worldToScreenY(exitDefinition.y)-7,13,"#fff","center");});
  (currentRuntime().resources||[]).filter(resource=>!resource.collected&&isWorldObjectVisible(resource.x-15,resource.y-15,30,30)).forEach(resource=>{const x=worldToScreenX(resource.x),y=worldToScreenY(resource.y);ctx.fillStyle="#ead568";ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();text(ITEMS[resource.type]??"?",x,y-20,13,"#fff","center");});
