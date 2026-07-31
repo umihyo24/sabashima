@@ -35,4 +35,20 @@ for(const destination of ["forestA","mountainPath","highMountain","lighthouse"])
 }
 evaluate("gameState.player.x=940; gameState.player.y=500; handleInteraction(); gameState.time.sosTimer=3.49; update(.05)");
 assert.equal(evaluate("gameState.gameResult?.type"),"victory","powered and repaired lighthouse completes SOS escape");
+assert.equal(evaluate("AREA_DEFS.forestB.enemies.filter(e=>e.type==='boar').length"),1,"one authored boar territory in Forest B");
+assert.equal(evaluate("Object.values(AREA_DEFS).flatMap(a=>a.enemies).filter(e=>e.type==='boar').length"),1,"no generic boars elsewhere");
+assert.deepEqual(JSON.parse(evaluate("JSON.stringify(Object.keys(gameState.areas.forestB.enemies[0]).filter(k=>['state','stateTimer','homeX','homeY','targetX','targetY','chargeX','chargeY','aggression'].includes(k)).sort())")),["aggression","chargeX","chargeY","homeX","homeY","state","stateTimer","targetX","targetY"]);
+assert.equal(evaluate("ENEMY_DEFS.boar.drop===undefined&&ENEMY_DEFS.boar.health===undefined"),true,"boar has no health or loot");
+assert.deepEqual(JSON.parse(evaluate("JSON.stringify(RECIPES.boarFence.ingredients)")),{branch:1,vine:1},"minimal permanent fence recipe");
+assert.equal(evaluate("RECIPES.boarFence.requiresInstallation"),true,"fence can only be built at its authored installation point");
+evaluate("gameState=freshState(); gameState.phase='playing'; gameState.inventory={branch:1,vine:1}; gameState.survivalBook.chapters.earth.pages.readTerrain=true");
+assert.equal(evaluate("craft('boarFence')"),false,"craft menu cannot install the fence remotely");
+assert.equal(evaluate("gameState.worldChanges.boarFenceInstalled"),false,"failed remote install does not mutate the island");
+assert.equal(evaluate("craft('boarFence',true)"),true,"authored installation permanently redirects the boar");
+evaluate("gameState.currentAreaId='forestB'; gameState.player.x=1300; gameState.player.y=760");
+assert.equal(evaluate("boarSafe(gameState.player)"),true,"installed fence makes the central shortcut safe from boar detection");
+evaluate("gameState.noise={x:1200,y:500,timer:1,source:'stone'}; const boar=gameState.areas.forestB.enemies[0]; boar.x=1300; boar.y=600; updateBoar(boar,.05)");
+assert.equal(evaluate("gameState.areas.forestB.enemies[0].state"),"alert","stone noise moves grazing boar into alert investigation");
+assert.equal(evaluate("gameState.noise.timer"),0,"boar consumes a distraction once rather than reacting repeatedly");
+assert.equal(evaluate("AREA_DEFS.wetland.resources.filter(r=>r.type==='herb').length"),2,"herbs are authored in wetland");
 console.log(`validated ${Object.keys(areas).length} areas, ${actual.size} bidirectional connections, camera bounds, book state, and pure rendering`);
